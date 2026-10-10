@@ -9,6 +9,7 @@ export default function SignUpPage() {
   const router = useRouter();
   const [form, setForm] = useState({ name: "", email: "", password: "", phone: "", course: "" });
   const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   function updateField(field: keyof typeof form, value: string) {
@@ -18,11 +19,19 @@ export default function SignUpPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setSuccess(null);
     setSubmitting(true);
 
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: form.email.trim(),
       password: form.password,
+      options: {
+        data: {
+          full_name: form.name.trim(),
+          phone: form.phone.trim() || null,
+          course: form.course.trim() || null,
+        },
+      },
     });
 
     if (signUpError || !data.user) {
@@ -31,7 +40,13 @@ export default function SignUpPage() {
       return;
     }
 
-    const { error: profileError } = await supabase.from("profiles").insert({
+    if (!data.session) {
+      setSuccess("Account created. Check your email to confirm your account, then sign in.");
+      setSubmitting(false);
+      return;
+    }
+
+    const { error: profileError } = await supabase.from("profiles").upsert({
       id: data.user.id,
       full_name: form.name.trim(),
       phone: form.phone.trim() || null,
@@ -39,7 +54,7 @@ export default function SignUpPage() {
     });
 
     if (profileError) {
-      setError("Your account was created, but we couldn’t save your profile. Please try again.");
+      setError(`Your account was created, but we couldn’t save your profile: ${profileError.message}`);
       setSubmitting(false);
       return;
     }
@@ -68,6 +83,7 @@ export default function SignUpPage() {
             </div>
 
             {error && <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-700">{error}</p>}
+            {success && <p className="rounded-xl bg-emerald-50 px-3 py-2.5 text-sm leading-5 text-emerald-800">{success}</p>}
 
             <button
               type="submit"

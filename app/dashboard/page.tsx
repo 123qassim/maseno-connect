@@ -50,7 +50,26 @@ export default function DashboardPage() {
       if (firstError) {
         setError("Some dashboard information could not be loaded. Please refresh and try again.");
       } else {
-        setProfile(profileResult.data as Profile | null);
+        let currentProfile = profileResult.data as Profile | null;
+        if (!currentProfile) {
+          const metadata = currentUser.user_metadata;
+          const { data: createdProfile, error: profileError } = await supabase
+            .from("profiles")
+            .upsert({
+              id: currentUser.id,
+              full_name: typeof metadata.full_name === "string" ? metadata.full_name : null,
+              phone: typeof metadata.phone === "string" ? metadata.phone : null,
+              course: typeof metadata.course === "string" ? metadata.course : null,
+            })
+            .select("full_name, phone, course")
+            .single();
+          if (profileError) {
+            setError(`Your account is active, but your profile could not be loaded: ${profileError.message}`);
+          } else {
+            currentProfile = createdProfile as Profile;
+          }
+        }
+        setProfile(currentProfile);
         setListings((listingsResult.data ?? []) as Listing[]);
         setWatches((watchesResult.data ?? []) as Watch[]);
         setUnreadCount(notificationsResult.count ?? 0);
