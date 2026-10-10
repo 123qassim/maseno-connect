@@ -3,7 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSyncExternalStore } from "react";
 import { useAuth } from "@/src/lib/useAuth";
+
+const subscribe = () => () => {};
+const getClientSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 const navigation = [
   { label: "Home", href: "/", icon: "⌂" },
@@ -16,6 +21,7 @@ const navigation = [
 export default function AppNavigation() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
+  const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
   const fullName = user?.user_metadata?.full_name as string | undefined;
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
   const displayName = fullName || user?.email?.split("@")[0] || "Account";
@@ -50,7 +56,7 @@ export default function AppNavigation() {
           ))}
         </nav>
 
-        {loading ? (
+        {!mounted || loading ? (
           <span className="size-9 animate-pulse rounded-full bg-slate-100" aria-label="Loading account" />
         ) : user ? (
           <Link href="/dashboard#profile" className="flex items-center gap-2 rounded-full pl-2 text-right">
