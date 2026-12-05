@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { supabase } from "@/src/lib/supabase";
 
 type ListingType = "item" | "room" | "service" | "place" | "lost" | "found";
@@ -182,7 +183,7 @@ export default function Home() {
         {!loading && !error && visibleListings.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {visibleListings.map((listing) => (
-              <article key={listing.id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
+              <Link key={listing.id} href={`/listing/${listing.id}`} className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
                 <div className="relative aspect-[1.55] overflow-hidden bg-emerald-50">
                   {listing.images?.[0] ? (
                     <Image
@@ -214,7 +215,7 @@ export default function Home() {
                     <span className="shrink-0">{timeAgo(listing.created_at)}</span>
                   </div>
                 </div>
-              </article>
+              </Link>
             ))}
           </div>
         )}

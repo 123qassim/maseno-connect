@@ -124,7 +124,7 @@ export default function PostPage() {
         },
         body: JSON.stringify({ listingId: listing.id }),
       });
-      let destination = `/listings/${listing.id}`;
+      let destination = `/listing/${listing.id}`;
       if (type === "found" && session?.access_token) {
         const matchResponse = await fetch("/api/match-lost-found", {
           method: "POST",
