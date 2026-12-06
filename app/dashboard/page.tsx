@@ -193,7 +193,7 @@ export default function DashboardPage() {
         <section id="profile" className="mt-10 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Profile</h2>
-            <Link href="/dashboard#profile" className="text-sm font-semibold text-emerald-700">Edit profile</Link>
+            <Link href="/profile/edit" className="text-sm font-semibold text-emerald-700">Edit profile</Link>
           </div>
           <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
             <div><dt className="text-slate-400">Name</dt><dd className="mt-1 font-semibold">{name}</dd></div>

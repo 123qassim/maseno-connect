@@ -24,6 +24,8 @@ export default function PostPage() {
   const [previews, setPreviews] = useState<Preview[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [progressMessage, setProgressMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -78,6 +80,8 @@ export default function PostPage() {
     }
 
     setError(null);
+    setNotice(null);
+    setProgressMessage(null);
     setSubmitting(true);
     const uploadedPaths: string[] = [];
 
@@ -115,38 +119,77 @@ export default function PostPage() {
         .single();
 
       if (listingError) throw new Error(`Listing could not be created: ${listingError.message}`);
-      const session = (await supabase.auth.getSession()).data.session;
-      void fetch("/api/check-watches", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${session?.access_token ?? ""}`,
-        },
-        body: JSON.stringify({ listingId: listing.id }),
-      });
       let destination = `/listing/${listing.id}`;
-      if (type === "found" && session?.access_token) {
-        const matchResponse = await fetch("/api/match-lost-found", {
+      const secondaryErrors: string[] = [];
+      setProgressMessage(
+        type === "found"
+          ? "Checking for matches and notifying interested students..."
+          : "Notifying interested students...",
+      );
+
+      let accessToken = "";
+      try {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) throw sessionError;
+        accessToken = sessionData.session?.access_token ?? "";
+      } catch (sessionError) {
+        console.error("Could not get an auth session for listing follow-up checks.", sessionError);
+        secondaryErrors.push("session");
+      }
+
+      try {
+        const watchResponse = await fetch("/api/check-watches", {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${session.access_token}`,
+            Authorization: `Bearer ${accessToken}`,
           },
           body: JSON.stringify({ listingId: listing.id }),
         });
-        if (matchResponse.ok) {
+        if (!watchResponse.ok) {
+          throw new Error(await getResponseError(watchResponse));
+        }
+      } catch (watchError) {
+        console.error("Watch check failed after listing creation.", watchError);
+        secondaryErrors.push("watches");
+      }
+
+      if (type === "found") {
+        try {
+          const matchResponse = await fetch("/api/match-lost-found", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ listingId: listing.id }),
+          });
+          if (!matchResponse.ok) {
+            throw new Error(await getResponseError(matchResponse));
+          }
           const matchData = await matchResponse.json() as { matches?: unknown[] };
           if (matchData.matches?.length) {
             destination += `?matches=${encodeURIComponent(JSON.stringify(matchData.matches))}`;
           }
+        } catch (matchError) {
+          console.error("Lost and found matching failed after listing creation.", matchError);
+          secondaryErrors.push("matches");
         }
       }
+
+      if (secondaryErrors.length > 0) {
+        setNotice("Listing posted. We couldn't check for matches right now.");
+        setProgressMessage("Opening your listing...");
+        await new Promise((resolve) => window.setTimeout(resolve, 1800));
+      }
+
       router.push(destination);
     } catch (submissionError) {
       if (uploadedPaths.length > 0) {
         await supabase.storage.from("listing-images").remove(uploadedPaths);
       }
       setError(submissionError instanceof Error ? submissionError.message : "Could not create listing.");
+      setProgressMessage(null);
       setSubmitting(false);
     }
   }
@@ -222,9 +265,11 @@ export default function PostPage() {
           </div>
 
           {error && <p className="rounded-xl bg-red-50 px-3 py-2.5 text-sm leading-5 text-red-700">{error}</p>}
+          {progressMessage && <p role="status" className="text-sm text-slate-600">{progressMessage}</p>}
+          {notice && <p role="status" className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm leading-5 text-amber-800">{notice}</p>}
 
           <button type="submit" disabled={submitting} className="w-full rounded-xl bg-emerald-600 px-4 py-3.5 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
-            {submitting ? "Publishing listing..." : "Publish listing"}
+            {progressMessage ?? (submitting ? "Publishing listing..." : "Publish listing")}
           </button>
         </form>
       </section>
@@ -233,6 +278,14 @@ export default function PostPage() {
 }
 
 const inputClass = "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10";
+
+async function getResponseError(response: Response): Promise<string> {
+  const body: unknown = await response.json().catch(() => null);
+  if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
+    return body.error;
+  }
+  return `Request failed with status ${response.status}`;
+}
 
 function FieldLabel({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block text-sm font-semibold text-slate-700">{label}{children}</label>;

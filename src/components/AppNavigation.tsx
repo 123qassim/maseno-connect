@@ -13,6 +13,10 @@ const getServerSnapshot = () => false;
 const navigation = [
   { label: "Home", href: "/", icon: "⌂" },
   { label: "Search", href: "/browse", icon: "⌕" },
+  { label: "Rooms", href: "/rooms", icon: "🏠" },
+  { label: "Services", href: "/services", icon: "🧰" },
+  { label: "Places", href: "/places", icon: "📍" },
+  { label: "Pulse", href: "/pulse", icon: "📣" },
   { label: "Post", href: "/post", icon: "＋" },
   { label: "Alerts", href: "/alerts", icon: "♡" },
   { label: "Profile", href: "/dashboard#profile", icon: "♙" },
@@ -33,6 +37,7 @@ export default function AppNavigation() {
     .toUpperCase();
 
   return (
+    <>
     <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3 sm:px-8">
         <Link href="/" className="flex items-center gap-2.5">
@@ -46,7 +51,7 @@ export default function AppNavigation() {
               key={item.label}
               href={item.href}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                pathname === item.href.split("#")[0] && item.label === "Home"
+                pathname === item.href.split("#")[0]
                   ? "bg-emerald-50 text-emerald-700"
                   : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
               }`}
@@ -74,15 +79,18 @@ export default function AppNavigation() {
         )}
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur md:hidden" aria-label="Mobile navigation">
-        <div className="mx-auto flex max-w-md items-center justify-around">
+    </header>
+      <nav className="fixed inset-x-0 bottom-0 z-30 overflow-x-auto border-t border-slate-200 bg-white/95 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur md:hidden" aria-label="Mobile navigation">
+      <div className="mx-auto flex w-max min-w-full items-center justify-around">
           {navigation.map((item) => {
-            const isActive = item.label === "Home" ? pathname === "/" : pathname === "/dashboard";
+          const isActive = item.href === "/pulse"
+            ? pathname.startsWith("/pulse")
+            : pathname === item.href.split("#")[0];
             return (
               <Link
                 key={item.label}
                 href={item.href}
-                className={`flex min-w-14 flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[11px] font-semibold ${
+              className={`flex min-h-11 w-11 flex-none flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold sm:text-[10px] ${
                   isActive ? "text-emerald-700" : "text-slate-400"
                 }`}
               >
@@ -93,6 +101,6 @@ export default function AppNavigation() {
           })}
         </div>
       </nav>
-    </header>
+    </>
   );
 }

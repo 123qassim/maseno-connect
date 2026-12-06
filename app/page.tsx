@@ -125,20 +125,33 @@ export default function Home() {
 
       <section className="mx-auto max-w-6xl px-5 sm:px-8" aria-label="Listing categories">
         <div className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-2 sm:-mx-8 sm:px-8">
-          {filters.map((filter) => (
-            <button
-              key={filter.id}
-              onClick={() => setActiveFilter(filter.id)}
-              className={`flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
-                activeFilter === filter.id
-                  ? "bg-slate-900 text-white shadow-sm"
-                  : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
-              }`}
-            >
-              <span aria-hidden="true">{filter.icon}</span>
-              {filter.label}
-            </button>
-          ))}
+          {filters.map((filter) => {
+            const className = `flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
+              activeFilter === filter.id
+                ? "bg-slate-900 text-white shadow-sm"
+                : "border border-slate-200 bg-white text-slate-600 hover:border-slate-400"
+            }`;
+
+            if (filter.id === "room" || filter.id === "service" || filter.id === "place") {
+              return (
+                <Link key={filter.id} href={filter.id === "room" ? "/rooms" : filter.id === "service" ? "/services" : "/places"} className={className}>
+                  <span aria-hidden="true">{filter.icon}</span>
+                  {filter.label}
+                </Link>
+              );
+            }
+
+            return (
+              <button key={filter.id} onClick={() => setActiveFilter(filter.id)} className={className}>
+                <span aria-hidden="true">{filter.icon}</span>
+                {filter.label}
+              </button>
+            );
+          })}
+          <Link href="/pulse" className="flex shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-slate-400">
+            <span aria-hidden="true">📣</span>
+            Pulse
+          </Link>
         </div>
       </section>
 
