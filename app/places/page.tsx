@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/src/lib/supabase";
 import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import PublicProfileIdentity from "@/src/components/PublicProfileIdentity";
 import { useSellerRatings } from "@/src/lib/useSellerRatings";
+import { usePublicProfiles } from "@/src/lib/usePublicProfiles";
 
 const placeTypes = [
   { value: "hotel", label: "Hotel" },
@@ -95,6 +97,7 @@ export default function PlacesPage() {
   const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
     listings.map((listing) => listing.owner_id),
   );
+  const publicProfiles = usePublicProfiles(listings.map((listing) => listing.owner_id));
 
   const filteredListings = useMemo(() => {
     const minimum = minPrice ? Number(minPrice) : null;
@@ -170,6 +173,9 @@ export default function PlacesPage() {
                     <p className="mt-2 truncate text-sm text-slate-500">{listing.location ?? "Maseno"}</p>
                     <div className="mt-3">
                       <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
+                    <div className="mt-3">
+                      <PublicProfileIdentity profile={listing.owner_id ? publicProfiles[listing.owner_id] : undefined} compact />
                     </div>
                     {details.amenities.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">

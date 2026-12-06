@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
+import { usePublicProfiles } from "@/src/lib/usePublicProfiles";
 
 type InboxUnreadCount = {
   unread_count: number;
@@ -31,10 +32,12 @@ const navigation = [
 export default function AppNavigation() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
+  const publicProfiles = usePublicProfiles(user ? [user.id] : []);
   const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
   const [unreadState, setUnreadState] = useState<{ userId: string; count: number } | null>(null);
-  const fullName = user?.user_metadata?.full_name as string | undefined;
-  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
+  const currentProfile = user ? publicProfiles[user.id] : undefined;
+  const fullName = currentProfile?.full_name ?? (user?.user_metadata?.full_name as string | undefined);
+  const avatarUrl = currentProfile?.avatar_url;
   const displayName = fullName || user?.email?.split("@")[0] || "Account";
   const visibleNavigation = navigation.filter((item) => item.href !== "/messages" || user);
   const unreadCount = unreadState && user && unreadState.userId === user.id ? unreadState.count : 0;

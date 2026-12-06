@@ -7,7 +7,9 @@ import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
 import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import PublicProfileIdentity from "@/src/components/PublicProfileIdentity";
 import { useSellerRatings } from "@/src/lib/useSellerRatings";
+import { usePublicProfiles } from "@/src/lib/usePublicProfiles";
 
 type Listing = {
   id: string;
@@ -96,6 +98,7 @@ function ListingContent() {
   const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError, refresh: refreshSellerRatings } = useSellerRatings(
     rateableListing && listing ? [listing.owner_id] : [],
   );
+  const publicProfiles = usePublicProfiles(listing ? [listing.owner_id] : []);
   const sellerRating = listing ? sellerRatings[listing.owner_id] : undefined;
 
   useEffect(() => {
@@ -356,6 +359,10 @@ function ListingContent() {
             {editing ? <input type="number" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Price" className={inputClass} /> : listing.type === "service" ? <p className="mt-3 text-xl font-bold text-emerald-700">{formatServicePrice(listing.price, serviceDetails.priceMode)}</p> : listing.type === "place" ? <p className="mt-3 text-xl font-bold text-emerald-700">{formatPlacePrice(listing.price)}</p> : listing.price !== null && <p className="mt-3 text-xl font-bold text-emerald-700">KSh {new Intl.NumberFormat("en-KE").format(listing.price)}</p>}
             {editing ? <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={4} className={`${inputClass} mt-4 resize-none`} /> : listing.description && <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-slate-600">{listing.description}</p>}
             {editing ? <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Location" className={inputClass} /> : <p className="mt-6 text-sm text-slate-500">{listing.location ?? "Maseno campus"}</p>}
+
+            <section className="mt-6 border-t border-slate-100 pt-4" aria-label="Seller profile">
+              <PublicProfileIdentity profile={publicProfiles[listing.owner_id]} />
+            </section>
 
             {rateableListing && (
               <section className="mt-6 rounded-2xl border border-amber-100 bg-amber-50/60 p-4">

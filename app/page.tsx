@@ -5,7 +5,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/src/lib/supabase";
 import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import PublicProfileIdentity from "@/src/components/PublicProfileIdentity";
 import { useSellerRatings } from "@/src/lib/useSellerRatings";
+import { usePublicProfiles } from "@/src/lib/usePublicProfiles";
 
 type ListingType = "item" | "room" | "service" | "place" | "lost" | "found";
 type FilterType = "all" | ListingType;
@@ -79,6 +81,7 @@ export default function Home() {
   const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
     listings.map((listing) => listing.owner_id),
   );
+  const publicProfiles = usePublicProfiles(listings.map((listing) => listing.owner_id));
 
   const visibleListings = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -238,6 +241,9 @@ export default function Home() {
                       <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
                     </div>
                   )}
+                  <div className="mt-3">
+                    <PublicProfileIdentity profile={listing.owner_id ? publicProfiles[listing.owner_id] : undefined} compact />
+                  </div>
                 </div>
               </Link>
             ))}

@@ -123,16 +123,19 @@ export default function ModerationReportsPage() {
             <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Trust &amp; safety</p>
             <h1 className="mt-2 text-3xl font-black tracking-tight">Report queue</h1>
           </div>
-          <label className="text-sm font-semibold text-slate-600">
-            Show
-            <select value={filter} onChange={(event) => setFilter(event.target.value)} className="ml-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
-              <option value="open">Open</option>
-              <option value="in_review">In review</option>
-              <option value="resolved">Resolved</option>
-              <option value="dismissed">Dismissed</option>
-              <option value="all">All</option>
-            </select>
-          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/admin/verifications" className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-emerald-700">ID reviews</Link>
+            <label className="text-sm font-semibold text-slate-600">
+              Show
+              <select value={filter} onChange={(event) => setFilter(event.target.value)} className="ml-2 rounded-xl border border-slate-200 bg-white px-3 py-2">
+                <option value="open">Open</option>
+                <option value="in_review">In review</option>
+                <option value="resolved">Resolved</option>
+                <option value="dismissed">Dismissed</option>
+                <option value="all">All</option>
+              </select>
+            </label>
+          </div>
         </header>
 
         {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}

@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/src/lib/supabase";
 import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import PublicProfileIdentity from "@/src/components/PublicProfileIdentity";
 import { useSellerRatings } from "@/src/lib/useSellerRatings";
+import { usePublicProfiles } from "@/src/lib/usePublicProfiles";
 
 const serviceCategories = [
   { value: "tutoring", label: "Tutoring" },
@@ -95,6 +97,7 @@ export default function ServicesPage() {
   const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
     listings.map((listing) => listing.owner_id),
   );
+  const publicProfiles = usePublicProfiles(listings.map((listing) => listing.owner_id));
 
   const filteredListings = useMemo(() => listings.filter((listing) => {
     if (category === "all") return true;
@@ -153,6 +156,9 @@ export default function ServicesPage() {
                     <p className="mt-4 truncate text-sm text-slate-500">{listing.location ?? "Maseno campus"}</p>
                     <div className="mt-3">
                       <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
+                    <div className="mt-3">
+                      <PublicProfileIdentity profile={listing.owner_id ? publicProfiles[listing.owner_id] : undefined} compact />
                     </div>
                   </div>
                 </Link>

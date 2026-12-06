@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
 
-type Profile = { full_name: string | null; phone: string | null; course: string | null };
+type Profile = { full_name: string | null; phone: string | null; course: string | null; avatar_path: string | null };
 type Listing = {
   id: string;
   type: string;
@@ -42,7 +42,7 @@ export default function DashboardPage() {
     async function loadDashboard() {
       setLoading(true);
       const [profileResult, listingsResult, watchesResult, notificationsResult, blocksResult] = await Promise.all([
-        supabase.from("profiles").select("full_name, phone, course").eq("id", currentUser.id).maybeSingle(),
+        supabase.from("profiles").select("full_name, phone, course, avatar_path").eq("id", currentUser.id).maybeSingle(),
         supabase.from("listings").select("id, type, title, price, images, location, status").eq("owner_id", currentUser.id).order("created_at", { ascending: false }),
         supabase.from("watches").select("id, type, category, keywords, max_price").eq("user_id", currentUser.id).order("created_at", { ascending: false }),
         supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", currentUser.id).eq("is_read", false),
@@ -64,7 +64,7 @@ export default function DashboardPage() {
               phone: typeof metadata.phone === "string" ? metadata.phone : null,
               course: typeof metadata.course === "string" ? metadata.course : null,
             })
-            .select("full_name, phone, course")
+            .select("full_name, phone, course, avatar_path")
             .single();
           if (profileError) {
             setError(`Your account is active, but your profile could not be loaded: ${profileError.message}`);
@@ -230,6 +230,26 @@ export default function DashboardPage() {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold">Profile</h2>
             <Link href="/profile/edit" className="text-sm font-semibold text-emerald-700">Edit profile</Link>
+          </div>
+          <div className="mt-4 flex items-center gap-3">
+            {profile?.avatar_path ? (
+              <Image
+                src={`${supabase.storage.from("avatars").getPublicUrl(profile.avatar_path).data.publicUrl}?v=${encodeURIComponent(profile.avatar_path)}`}
+                alt=""
+                width={48}
+                height={48}
+                unoptimized
+                className="size-12 rounded-full object-cover"
+              />
+            ) : (
+              <span className="grid size-12 place-items-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-700">
+                {(name[0] ?? "M").toUpperCase()}
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-semibold">{name}</p>
+              <Link href="/profile/edit" className="text-xs font-semibold text-emerald-700">Manage photo and ID review</Link>
+            </div>
           </div>
           <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-3">
             <div><dt className="text-slate-400">Name</dt><dd className="mt-1 font-semibold">{name}</dd></div>

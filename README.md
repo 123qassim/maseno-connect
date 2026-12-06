@@ -43,3 +43,7 @@ Listing pages let signed-in users report a listing or its owner and block an acc
 ## Lost & Found matching
 
 AI-assisted text matching uses Google's Gemini API and requires the server-only `GEMINI_API_KEY` in the deployment environment. Create a key in [Google AI Studio](https://aistudio.google.com/apikey), add it as a Vercel Production secret, and redeploy. The matcher sends listing titles, descriptions, categories, and locations after removing common email and Kenyan phone patterns; it does not send photos or account IDs. The free tier has model and usage limits, and Google may use free-tier content to improve its products. Without the key, match requests return `503` and the listing itself is still posted. Never expose this key with a `NEXT_PUBLIC_` prefix.
+
+## Profile photos and ID review
+
+Apply `supabase/migrations/20261206184311_add_profile_photos_and_id_verification.sql` before deploying this feature. Profile photos are public; ID images and student admission numbers are stored privately and can be deleted from the profile editor. Student ID text is sent inline to Gemini only when the server-side `GEMINI_API_KEY` is configured; exact visible-text matches receive a clearly labeled text-match badge, not official enrollment verification. National IDs are not sent to Gemini and require a moderator review. Configure `MODERATOR_USER_IDS` with authorized Supabase user UUIDs to enable the review queue at `/admin/verifications`. Do not log, download, or share ID images.

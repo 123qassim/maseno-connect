@@ -7,7 +7,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
 import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import PublicProfileIdentity from "@/src/components/PublicProfileIdentity";
 import { useSellerRatings } from "@/src/lib/useSellerRatings";
+import { usePublicProfiles } from "@/src/lib/usePublicProfiles";
 
 const types = ["all", "item", "room", "service", "place", "lost", "found"] as const;
 type ListingType = (typeof types)[number];
@@ -60,6 +62,7 @@ export default function BrowsePage() {
   const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
     listings.map((listing) => listing.owner_id),
   );
+  const publicProfiles = usePublicProfiles(listings.map((listing) => listing.owner_id));
 
   const filteredListings = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -168,6 +171,9 @@ export default function BrowsePage() {
                       <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
                     </div>
                   )}
+                  <div className="mt-3">
+                    <PublicProfileIdentity profile={listing.owner_id ? publicProfiles[listing.owner_id] : undefined} compact />
+                  </div>
                 </div>
               </Link>
             ))}
