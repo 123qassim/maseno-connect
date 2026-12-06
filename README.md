@@ -38,4 +38,8 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ## Trust and safety
 
-Listing pages let signed-in users report a listing or its owner and block an account. Blocked accounts can be managed from the dashboard. Reporting and the moderation API require the server-side `SUPABASE_SERVICE_ROLE_KEY`. Reports are available to moderators at `/admin/reports`; configure the server-only `MODERATOR_USER_IDS` environment variable as a comma-separated list of Supabase user UUIDs. The moderator queue stays inaccessible until at least one ID is configured. Never expose the service-role key with a `NEXT_PUBLIC_` prefix."
+Listing pages let signed-in users report a listing or its owner and block an account. Blocked accounts can be managed from the dashboard. Reporting and the moderation API require the server-side `SUPABASE_SERVICE_ROLE_KEY`. Reports are available to moderators at `/admin/reports`; configure the server-only `MODERATOR_USER_IDS` environment variable as a comma-separated list of Supabase user UUIDs. The moderator queue stays inaccessible until at least one ID is configured. Never expose the service-role key with a `NEXT_PUBLIC_` prefix.
+
+## Lost & Found matching
+
+AI-assisted text matching uses Google's Gemini API and requires the server-only `GEMINI_API_KEY` in the deployment environment. Create a key in [Google AI Studio](https://aistudio.google.com/apikey), add it as a Vercel Production secret, and redeploy. The matcher sends listing titles, descriptions, categories, and locations after removing common email and Kenyan phone patterns; it does not send photos or account IDs. The free tier has model and usage limits, and Google may use free-tier content to improve its products. Without the key, match requests return `503` and the listing itself is still posted. Never expose this key with a `NEXT_PUBLIC_` prefix.

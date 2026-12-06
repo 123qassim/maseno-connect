@@ -135,8 +135,9 @@ function ListingContent() {
     setSaving(false);
   }
 
-  async function markSold() {
-    await updateListing({ status: "sold" });
+  async function markComplete() {
+    if (!listing) return;
+    await updateListing({ status: listing.type === "lost" || listing.type === "found" ? "resolved" : "sold" });
   }
 
   async function deleteListing() {
@@ -278,7 +279,7 @@ function ListingContent() {
 
             {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
-              {!owner && !ownerBlocked ? <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700">Message on WhatsApp</a> : owner ? editing ? <><button disabled={saving} onClick={() => void updateListing({ title: title.trim(), description: description.trim() || null, price: price ? Number(price) : null, location: location.trim() || null })} className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button><button onClick={() => setEditing(false)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Cancel</button></> : <><button onClick={() => setEditing(true)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Edit</button>{listing.status === "active" && <button disabled={saving} onClick={() => void markSold()} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Mark sold</button>}<button disabled={saving} onClick={() => void deleteListing()} className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Delete</button></> : <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-600">You blocked this account.</p>}
+              {!owner && !ownerBlocked ? <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700">Message on WhatsApp</a> : owner ? editing ? <><button disabled={saving} onClick={() => void updateListing({ title: title.trim(), description: description.trim() || null, price: price ? Number(price) : null, location: location.trim() || null })} className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button><button onClick={() => setEditing(false)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Cancel</button></> : <><button onClick={() => setEditing(true)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Edit</button>{listing.status === "active" && <button disabled={saving} onClick={() => void markComplete()} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">{listing.type === "lost" || listing.type === "found" ? "Mark resolved" : "Mark sold"}</button>}<button disabled={saving} onClick={() => void deleteListing()} className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Delete</button></> : <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-600">You blocked this account.</p>}
             </div>
             {!owner && (
               <section className="mt-5 border-t border-slate-100 pt-4">

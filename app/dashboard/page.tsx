@@ -83,11 +83,12 @@ export default function DashboardPage() {
     void loadDashboard();
   }, [user]);
 
-  async function markSold(listingId: string) {
-    setBusyId(listingId);
-    const { error: updateError } = await supabase.from("listings").update({ status: "sold" }).eq("id", listingId).eq("owner_id", user?.id);
+  async function markComplete(listing: Listing) {
+    const status = listing.type === "lost" || listing.type === "found" ? "resolved" : "sold";
+    setBusyId(listing.id);
+    const { error: updateError } = await supabase.from("listings").update({ status }).eq("id", listing.id).eq("owner_id", user?.id);
     if (updateError) setError(updateError.message);
-    else setListings((current) => current.map((listing) => listing.id === listingId ? { ...listing, status: "sold" } : listing));
+    else setListings((current) => current.map((currentListing) => currentListing.id === listing.id ? { ...currentListing, status } : currentListing));
     setBusyId(null);
   }
 
@@ -176,7 +177,7 @@ export default function DashboardPage() {
                     <p className="mt-1 text-xs text-slate-500">{listing.location || "Maseno campus"}{listing.price !== null ? ` · KSh ${new Intl.NumberFormat("en-KE").format(listing.price)}` : ""}</p>
                     <div className="mt-3 flex gap-3 text-xs font-semibold">
                       <Link href={`/listing/${listing.id}`} className="text-emerald-700">Edit</Link>
-                      {listing.status === "active" && <button disabled={busyId === listing.id} onClick={() => void markSold(listing.id)} className="text-amber-700 disabled:opacity-50">Mark sold</button>}
+                      {listing.status === "active" && <button disabled={busyId === listing.id} onClick={() => void markComplete(listing)} className="text-amber-700 disabled:opacity-50">{listing.type === "lost" || listing.type === "found" ? "Mark resolved" : "Mark sold"}</button>}
                       <button disabled={busyId === listing.id} onClick={() => void deleteListing(listing.id)} className="text-red-600 disabled:opacity-50">Delete</button>
                     </div>
                   </div>
