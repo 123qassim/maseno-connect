@@ -21,7 +21,6 @@ type Listing = {
   images: string[] | null;
   location: string | null;
   created_at: string;
-  profiles: { full_name: string | null }[] | null;
 };
 
 const filters: { id: FilterType; label: string; icon: string }[] = [
@@ -60,7 +59,7 @@ export default function Home() {
       const { data, error: queryError } = await supabase
         .from("listings")
         .select(
-          "id, owner_id, type, category, title, description, price, images, location, created_at, profiles(full_name)",
+          "id, owner_id, type, category, title, description, price, images, location, created_at",
         )
         .eq("status", "active")
         .order("created_at", { ascending: false })
