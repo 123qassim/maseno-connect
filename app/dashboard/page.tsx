@@ -18,6 +18,7 @@ type Listing = {
   status: string;
 };
 type Watch = { id: string; type: string | null; category: string | null; keywords: string | null; max_price: number | null };
+type Block = { blocked_user_id: string; created_at: string };
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -25,6 +26,7 @@ export default function DashboardPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [listings, setListings] = useState<Listing[]>([]);
   const [watches, setWatches] = useState<Watch[]>([]);
+  const [blocks, setBlocks] = useState<Block[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,14 +41,15 @@ export default function DashboardPage() {
     const currentUser = user;
     async function loadDashboard() {
       setLoading(true);
-      const [profileResult, listingsResult, watchesResult, notificationsResult] = await Promise.all([
+      const [profileResult, listingsResult, watchesResult, notificationsResult, blocksResult] = await Promise.all([
         supabase.from("profiles").select("full_name, phone, course").eq("id", currentUser.id).maybeSingle(),
         supabase.from("listings").select("id, type, title, price, images, location, status").eq("owner_id", currentUser.id).order("created_at", { ascending: false }),
         supabase.from("watches").select("id, type, category, keywords, max_price").eq("user_id", currentUser.id).order("created_at", { ascending: false }),
         supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", currentUser.id).eq("is_read", false),
+        supabase.from("user_blocks").select("blocked_user_id, created_at").eq("blocker_id", currentUser.id).order("created_at", { ascending: false }),
       ]);
 
-      const firstError = profileResult.error ?? listingsResult.error ?? watchesResult.error ?? notificationsResult.error;
+      const firstError = profileResult.error ?? listingsResult.error ?? watchesResult.error ?? notificationsResult.error ?? blocksResult.error;
       if (firstError) {
         setError("Some dashboard information could not be loaded. Please refresh and try again.");
       } else {
@@ -72,6 +75,7 @@ export default function DashboardPage() {
         setProfile(currentProfile);
         setListings((listingsResult.data ?? []) as Listing[]);
         setWatches((watchesResult.data ?? []) as Watch[]);
+        setBlocks((blocksResult.data ?? []) as Block[]);
         setUnreadCount(notificationsResult.count ?? 0);
       }
       setLoading(false);
@@ -101,6 +105,18 @@ export default function DashboardPage() {
     const { error: deleteError } = await supabase.from("watches").delete().eq("id", watchId).eq("user_id", user?.id);
     if (deleteError) setError(deleteError.message);
     else setWatches((current) => current.filter((watch) => watch.id !== watchId));
+    setBusyId(null);
+  }
+
+  async function unblockUser(blockedUserId: string) {
+    if (!user) return;
+    setBusyId(blockedUserId);
+    const { error: unblockError } = await supabase.from("user_blocks")
+      .delete()
+      .eq("blocker_id", user.id)
+      .eq("blocked_user_id", blockedUserId);
+    if (unblockError) setError("We couldn't unblock this account. Please try again.");
+    else setBlocks((current) => current.filter((block) => block.blocked_user_id !== blockedUserId));
     setBusyId(null);
   }
 
@@ -184,6 +200,25 @@ export default function DashboardPage() {
                     <p className="mt-1 truncate text-xs text-slate-500">{[watch.type, watch.category, watch.max_price !== null ? `Up to KSh ${new Intl.NumberFormat("en-KE").format(watch.max_price)}` : null].filter(Boolean).join(" · ") || "All listings"}</p>
                   </div>
                   <button disabled={busyId === watch.id} onClick={() => void deleteWatch(watch.id)} className="shrink-0 text-sm font-semibold text-red-600 disabled:opacity-50">Delete</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="mt-10" aria-labelledby="blocks-heading">
+          <div className="flex items-center justify-between">
+            <h2 id="blocks-heading" className="text-xl font-bold">Blocked accounts <span className="text-sm font-normal text-slate-400">({blocks.length})</span></h2>
+          </div>
+          {blocks.length === 0 ? <div className="mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-500">You haven’t blocked any accounts.</div> : (
+            <div className="mt-4 space-y-3">
+              {blocks.map((block) => (
+                <div key={block.blocked_user_id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                  <div className="min-w-0">
+                    <p className="font-mono text-sm font-semibold">{block.blocked_user_id}</p>
+                    <p className="mt-1 text-xs text-slate-500">Blocked {block.created_at.slice(0, 10)}</p>
+                  </div>
+                  <button disabled={busyId === block.blocked_user_id} onClick={() => void unblockUser(block.blocked_user_id)} className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold disabled:opacity-50">Unblock</button>
                 </div>
               ))}
             </div>

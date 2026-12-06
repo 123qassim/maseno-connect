@@ -76,7 +76,28 @@ export async function POST(request: Request) {
   if (lostError) return NextResponse.json({ error: lostError.message }, { status: 500 });
   if (!lostListings?.length) return NextResponse.json({ matches: [] });
 
-  const candidates = lostListings as LostListing[];
+  const allCandidates = lostListings as LostListing[];
+  const candidateOwnerIds = [...new Set(allCandidates.map((listing) => listing.owner_id))];
+  const [blockedUsers, blockingUsers] = await Promise.all([
+    admin.from("user_blocks")
+      .select("blocked_user_id")
+      .eq("blocker_id", found.owner_id)
+      .in("blocked_user_id", candidateOwnerIds),
+    admin.from("user_blocks")
+      .select("blocker_id")
+      .eq("blocked_user_id", found.owner_id)
+      .in("blocker_id", candidateOwnerIds),
+  ]);
+  if (blockedUsers.error || blockingUsers.error) {
+    return NextResponse.json({ error: "Could not check account privacy preferences." }, { status: 500 });
+  }
+  const hiddenOwnerIds = new Set([
+    ...(blockedUsers.data ?? []).map((block) => block.blocked_user_id),
+    ...(blockingUsers.data ?? []).map((block) => block.blocker_id),
+  ]);
+  const candidates = allCandidates.filter((listing) => !hiddenOwnerIds.has(listing.owner_id));
+  if (!candidates.length) return NextResponse.json({ matches: [] });
+
   const foundImage = Array.isArray(found.images) ? found.images[0] : null;
   const content: Array<Record<string, unknown>> = [{
     type: "text",

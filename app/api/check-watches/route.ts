@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   if (watchesError) return NextResponse.json({ error: watchesError.message }, { status: 500 });
 
   const currentListing = listing as Listing & { owner_id: string };
-  const matches = (watches as Watch[]).filter((watch) => {
+  const watchMatches = (watches as Watch[]).filter((watch) => {
     const searchable = `${currentListing.title} ${currentListing.description ?? ""}`.toLowerCase();
     const keywordMatches = !watch.keywords || searchable.includes(watch.keywords.trim().toLowerCase());
     const typeMatches = !watch.type || watch.type === currentListing.type;
@@ -52,6 +52,15 @@ export async function POST(request: Request) {
     const priceMatches = watch.max_price === null || (currentListing.price !== null && currentListing.price <= watch.max_price);
     return typeMatches && categoryMatches && keywordMatches && priceMatches;
   });
+
+  const watcherIds = [...new Set(watchMatches.map((watch) => watch.user_id))];
+  const { data: blocks, error: blocksError } = watcherIds.length
+    ? await admin.from("user_blocks").select("blocker_id").eq("blocked_user_id", currentListing.owner_id).in("blocker_id", watcherIds)
+    : { data: [], error: null };
+  if (blocksError) return NextResponse.json({ error: blocksError.message }, { status: 500 });
+
+  const blockedWatcherIds = new Set((blocks ?? []).map((block) => block.blocker_id));
+  const matches = watchMatches.filter((watch) => !blockedWatcherIds.has(watch.user_id));
 
   if (matches.length > 0) {
     const { error: insertError } = await admin.from("notifications").insert(matches.map((watch) => ({

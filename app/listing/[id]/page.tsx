@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
 
@@ -58,6 +58,13 @@ function ListingContent() {
   const [description, setDescription] = useState("");
   const [price, setPrice] = useState("");
   const [location, setLocation] = useState("");
+  const [ownerBlocked, setOwnerBlocked] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reportTarget, setReportTarget] = useState<"listing" | "user">("listing");
+  const [reportReason, setReportReason] = useState("scam");
+  const [reportDetails, setReportDetails] = useState("");
+  const [safetyBusy, setSafetyBusy] = useState(false);
+  const [safetyMessage, setSafetyMessage] = useState<string | null>(null);
   const matches = useMemo(() => {
     const rawMatches = searchParams.get("matches");
     if (!rawMatches) return [];
@@ -90,6 +97,25 @@ function ListingContent() {
   }, [id]);
 
   const owner = Boolean(user && listing && user.id === listing.owner_id);
+
+  useEffect(() => {
+    if (!user || !listing || owner) return;
+    let active = true;
+    void supabase.from("user_blocks")
+      .select("blocked_user_id")
+      .eq("blocker_id", user.id)
+      .eq("blocked_user_id", listing.owner_id)
+      .maybeSingle()
+      .then(({ data, error: blockError }) => {
+        if (!active) return;
+        if (blockError) setSafetyMessage("Block controls are unavailable right now.");
+        else setOwnerBlocked(Boolean(data));
+      });
+    return () => {
+      active = false;
+    };
+  }, [listing, owner, user]);
+
   const whatsappHref = useMemo(() => {
     const phone = listing?.profiles?.[0]?.phone?.replace(/[^\d+]/g, "").replace(/^\+/, "");
     const text = encodeURIComponent(`Hi, I'm interested in "${listing?.title ?? "this listing"}" on Maseno Connect.`);
@@ -123,6 +149,64 @@ function ListingContent() {
     } else {
       router.replace("/browse");
     }
+  }
+
+  async function blockOwner() {
+    if (!user) {
+      router.push("/signin");
+      return;
+    }
+    if (!listing || owner || ownerBlocked || !window.confirm("Block this account? Their listings will no longer appear to you.")) return;
+    setSafetyBusy(true);
+    setSafetyMessage(null);
+    const { error: blockError } = await supabase.from("user_blocks").insert({
+      blocker_id: user.id,
+      blocked_user_id: listing.owner_id,
+    });
+    if (blockError) setSafetyMessage("We couldn't block this account. Please try again.");
+    else {
+      setOwnerBlocked(true);
+      setSafetyMessage("Account blocked. Its listings will no longer appear to you.");
+    }
+    setSafetyBusy(false);
+  }
+
+  async function submitReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user) {
+      router.push("/signin");
+      return;
+    }
+    if (!listing) return;
+    setSafetyBusy(true);
+    setSafetyMessage(null);
+    const { data: sessionData } = await supabase.auth.getSession();
+    const token = sessionData.session?.access_token;
+    if (!token) {
+      setSafetyMessage("Please sign in again before submitting a report.");
+      setSafetyBusy(false);
+      return;
+    }
+
+    const response = await fetch("/api/abuse-reports", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        target: reportTarget,
+        targetId: reportTarget === "listing" ? listing.id : listing.owner_id,
+        reason: reportReason,
+        details: reportDetails,
+      }),
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      setSafetyMessage(readApiError(result, "We couldn't submit your report. Please try again."));
+    } else {
+      setReporting(false);
+      setReportDetails("");
+      setSafetyMessage("Thanks. Your report was sent for review.");
+    }
+    setSafetyBusy(false);
   }
 
   if (loading) return <main className="grid min-h-screen place-items-center bg-[#f8faf9] text-sm text-slate-500">Loading listing...</main>;
@@ -194,8 +278,40 @@ function ListingContent() {
 
             {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
-              {!owner ? <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700">Message on WhatsApp</a> : editing ? <><button disabled={saving} onClick={() => void updateListing({ title: title.trim(), description: description.trim() || null, price: price ? Number(price) : null, location: location.trim() || null })} className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button><button onClick={() => setEditing(false)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Cancel</button></> : <><button onClick={() => setEditing(true)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Edit</button>{listing.status === "active" && <button disabled={saving} onClick={() => void markSold()} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Mark sold</button>}<button disabled={saving} onClick={() => void deleteListing()} className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Delete</button></>}
+              {!owner && !ownerBlocked ? <a href={whatsappHref} target="_blank" rel="noreferrer" className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700">Message on WhatsApp</a> : owner ? editing ? <><button disabled={saving} onClick={() => void updateListing({ title: title.trim(), description: description.trim() || null, price: price ? Number(price) : null, location: location.trim() || null })} className="rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button><button onClick={() => setEditing(false)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Cancel</button></> : <><button onClick={() => setEditing(true)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold">Edit</button>{listing.status === "active" && <button disabled={saving} onClick={() => void markSold()} className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Mark sold</button>}<button disabled={saving} onClick={() => void deleteListing()} className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">Delete</button></> : <p className="rounded-xl bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-600">You blocked this account.</p>}
             </div>
+            {!owner && (
+              <section className="mt-5 border-t border-slate-100 pt-4">
+                <div className="flex flex-wrap gap-4 text-sm">
+                  <button disabled={safetyBusy || ownerBlocked} onClick={() => void blockOwner()} className="font-semibold text-slate-600 underline disabled:opacity-50">{ownerBlocked ? "Account blocked" : "Block account"}</button>
+                  <button onClick={() => { setReporting((current) => !current); setSafetyMessage(null); }} className="font-semibold text-red-700 underline">{reporting ? "Cancel report" : "Report listing or account"}</button>
+                </div>
+                {safetyMessage && <p role="status" className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-700">{safetyMessage}</p>}
+                {reporting && (
+                  <form onSubmit={submitReport} className="mt-4 grid gap-3 rounded-2xl bg-slate-50 p-4">
+                    <label className="text-sm font-semibold">Report
+                      <select value={reportTarget} onChange={(event) => setReportTarget(event.target.value === "user" ? "user" : "listing")} className={inputClass}>
+                        <option value="listing">This listing</option>
+                        <option value="user">This account</option>
+                      </select>
+                    </label>
+                    <label className="text-sm font-semibold">Reason
+                      <select value={reportReason} onChange={(event) => setReportReason(event.target.value)} className={inputClass}>
+                        <option value="scam">Scam or misleading</option>
+                        <option value="harassment">Harassment</option>
+                        <option value="inappropriate">Inappropriate content</option>
+                        <option value="unsafe">Unsafe behavior</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </label>
+                    <label className="text-sm font-semibold">Additional details (optional)
+                      <textarea value={reportDetails} onChange={(event) => setReportDetails(event.target.value)} maxLength={1000} rows={3} className={`${inputClass} resize-y`} />
+                    </label>
+                    <button disabled={safetyBusy} className="w-fit rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white disabled:opacity-60">{safetyBusy ? "Sending..." : "Submit report"}</button>
+                  </form>
+                )}
+              </section>
+            )}
           </div>
         </div>
         {listing.type === "found" && matches.length > 0 && (
@@ -341,4 +457,9 @@ function formatPlaceAmenity(value: string) {
     security: "Security",
   };
   return labels[value] ?? value;
+}
+
+function readApiError(value: unknown, fallback: string) {
+  if (typeof value !== "object" || value === null || !("error" in value)) return fallback;
+  return typeof value.error === "string" ? value.error : fallback;
 }

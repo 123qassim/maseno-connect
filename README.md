@@ -35,3 +35,7 @@ The easiest way to deploy your Next.js app is to use the [Vercel Platform](https
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
 "# maseno-connect" 
+
+## Trust and safety
+
+Listing pages let signed-in users report a listing or its owner and block an account. Blocked accounts can be managed from the dashboard. Reporting and the moderation API require the server-side `SUPABASE_SERVICE_ROLE_KEY`. Reports are available to moderators at `/admin/reports`; configure the server-only `MODERATOR_USER_IDS` environment variable as a comma-separated list of Supabase user UUIDs. The moderator queue stays inaccessible until at least one ID is configured. Never expose the service-role key with a `NEXT_PUBLIC_` prefix."
