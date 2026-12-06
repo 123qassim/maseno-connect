@@ -19,6 +19,7 @@ const navigation = [
   { label: "Pulse", href: "/pulse", icon: "📣" },
   { label: "Post", href: "/post", icon: "＋" },
   { label: "Alerts", href: "/alerts", icon: "♡" },
+  { label: "Chat", href: "/messages", icon: "✉" },
   { label: "Profile", href: "/dashboard#profile", icon: "♙" },
 ];
 
@@ -29,6 +30,7 @@ export default function AppNavigation() {
   const fullName = user?.user_metadata?.full_name as string | undefined;
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
   const displayName = fullName || user?.email?.split("@")[0] || "Account";
+  const visibleNavigation = navigation.filter((item) => item.href !== "/messages" || user);
   const initials = displayName
     .split(" ")
     .map((part) => part[0])
@@ -46,12 +48,16 @@ export default function AppNavigation() {
         </Link>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-          {navigation.map((item) => (
+          {visibleNavigation.map((item) => (
             <Link
               key={item.label}
               href={item.href}
               className={`rounded-xl px-3 py-2 text-sm font-semibold transition ${
-                pathname === item.href.split("#")[0]
+                item.href === "/messages"
+                  ? pathname.startsWith("/messages")
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+                  : pathname === item.href.split("#")[0]
                   ? "bg-emerald-50 text-emerald-700"
                   : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
               }`}
@@ -82,9 +88,9 @@ export default function AppNavigation() {
     </header>
       <nav className="fixed inset-x-0 bottom-0 z-30 overflow-x-auto border-t border-slate-200 bg-white/95 px-3 py-2.5 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] backdrop-blur md:hidden" aria-label="Mobile navigation">
       <div className="mx-auto flex w-max min-w-full items-center justify-around">
-          {navigation.map((item) => {
-          const isActive = item.href === "/pulse"
-            ? pathname.startsWith("/pulse")
+          {visibleNavigation.map((item) => {
+          const isActive = item.href === "/pulse" || item.href === "/messages"
+            ? pathname.startsWith(item.href)
             : pathname === item.href.split("#")[0];
             return (
               <Link

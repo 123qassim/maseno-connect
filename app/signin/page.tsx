@@ -28,7 +28,11 @@ export default function SignInPage() {
       return;
     }
 
-    router.push("/dashboard");
+    const requestedPath = new URLSearchParams(window.location.search).get("next");
+    const safePath = requestedPath?.startsWith("/") && !requestedPath.startsWith("//")
+      ? requestedPath
+      : "/dashboard";
+    router.push(safePath);
   }
 
   return (
