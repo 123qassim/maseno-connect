@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
 
@@ -59,6 +59,19 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
   const [realtimeStatus, setRealtimeStatus] = useState<"connecting" | "connected" | "disconnected">("connecting");
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  const markConversationRead = useCallback(async () => {
+    const { error: readError } = await supabase.rpc("mark_chat_conversation_read", {
+      p_conversation_id: conversationId,
+    });
+    if (readError) {
+      console.error("Could not mark chat conversation as read:", readError);
+      setError("We couldn't update the unread message count. Please refresh the conversation.");
+      return;
+    }
+
+    window.dispatchEvent(new Event("chat-read-state-changed"));
+  }, [conversationId]);
+
   useEffect(() => {
     if (!authLoading && !user) router.replace("/signin");
   }, [authLoading, router, user]);
@@ -97,7 +110,10 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
       else {
         setMessages((current) => mergeMessages(current, [...((messageData ?? []) as ChatMessage[])].reverse()));
         setError(null);
+        setLoading(false);
+        await markConversationRead();
       }
+      if (!active) return;
       setLoading(false);
     }
 
@@ -105,7 +121,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
     return () => {
       active = false;
     };
-  }, [conversationId, user]);
+  }, [conversationId, markConversationRead, user]);
 
   useEffect(() => {
     if (!user || !conversation) return;
@@ -121,7 +137,9 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
           filter: `conversation_id=eq.${conversation.conversation_id}`,
         },
         (payload) => {
-          setMessages((current) => mergeMessages(current, [payload.new as ChatMessage]));
+          const incomingMessage = payload.new as ChatMessage;
+          setMessages((current) => mergeMessages(current, [incomingMessage]));
+          if (incomingMessage.sender_id !== user.id) void markConversationRead();
         },
       )
       .subscribe(async (status) => {
@@ -144,7 +162,7 @@ function ConversationThread({ conversationId }: { conversationId: string }) {
       active = false;
       void supabase.removeChannel(channel);
     };
-  }, [conversation, user]);
+  }, [conversation, markConversationRead, user]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });

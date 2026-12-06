@@ -16,6 +16,7 @@ type ConversationSummary = {
   other_user_name: string;
   last_message: string | null;
   last_message_at: string | null;
+  unread_count: number;
 };
 
 export default function MessagesPage() {
@@ -45,6 +46,9 @@ export default function MessagesPage() {
     const channel = supabase
       .channel(`chat-inbox:${user.id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "conversations" }, () => {
+        void loadConversations();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations" }, () => {
         void loadConversations();
       })
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => {
@@ -96,8 +100,17 @@ export default function MessagesPage() {
                   <span className="truncate font-bold">{conversation.other_user_name}</span>
                   {conversation.last_message_at && <span className="text-xs text-slate-400">{new Date(conversation.last_message_at).toLocaleDateString()}</span>}
                 </span>
-                <span className="mt-0.5 block truncate text-sm font-semibold text-slate-700">{conversation.listing_title}</span>
-                <span className="mt-1 block truncate text-sm text-slate-500">{conversation.last_message ?? `About this ${conversation.listing_type} listing`}</span>
+                <span className="mt-0.5 flex min-w-0 items-center gap-2">
+                  <span className="truncate text-sm font-semibold text-slate-700">{conversation.listing_title}</span>
+                  {conversation.unread_count > 0 && (
+                    <span className="grid size-5 shrink-0 place-items-center rounded-full bg-emerald-600 text-[10px] font-bold text-white" aria-label={`${conversation.unread_count} unread messages`}>
+                      {conversation.unread_count > 99 ? "99+" : conversation.unread_count}
+                    </span>
+                  )}
+                </span>
+                <span className={`mt-1 block truncate text-sm ${conversation.unread_count > 0 ? "font-semibold text-slate-800" : "text-slate-500"}`}>
+                  {conversation.last_message ?? `About this ${conversation.listing_type} listing`}
+                </span>
               </span>
             </Link>
           ))}

@@ -3,8 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useAuth } from "@/src/lib/useAuth";
+import { supabase } from "@/src/lib/supabase";
+
+type InboxUnreadCount = {
+  unread_count: number;
+};
 
 const subscribe = () => () => {};
 const getClientSnapshot = () => true;
@@ -27,16 +32,56 @@ export default function AppNavigation() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
   const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const [unreadState, setUnreadState] = useState<{ userId: string; count: number } | null>(null);
   const fullName = user?.user_metadata?.full_name as string | undefined;
   const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
   const displayName = fullName || user?.email?.split("@")[0] || "Account";
   const visibleNavigation = navigation.filter((item) => item.href !== "/messages" || user);
+  const unreadCount = unreadState && user && unreadState.userId === user.id ? unreadState.count : 0;
   const initials = displayName
     .split(" ")
     .map((part) => part[0])
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  useEffect(() => {
+    if (!user) return;
+
+    let active = true;
+    const refresh = async () => {
+      const { data, error } = await supabase.rpc("get_my_chat_inbox");
+      if (!active) return;
+      if (error) {
+        console.error("Could not load unread chat count:", error);
+        return;
+      }
+
+      const conversations = (data ?? []) as InboxUnreadCount[];
+      setUnreadState({
+        userId: user.id,
+        count: conversations.reduce((total, conversation) => total + Number(conversation.unread_count || 0), 0),
+      });
+    };
+    const channel = supabase
+      .channel(`chat-navigation:${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, () => {
+        void refresh();
+      })
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "conversations" }, () => {
+        void refresh();
+      })
+      .subscribe();
+    const onReadStateChanged = () => void refresh();
+
+    void refresh();
+    window.addEventListener("chat-read-state-changed", onReadStateChanged);
+    return () => {
+      active = false;
+      window.removeEventListener("chat-read-state-changed", onReadStateChanged);
+      void supabase.removeChannel(channel);
+    };
+  }, [user]);
 
   return (
     <>
@@ -62,7 +107,12 @@ export default function AppNavigation() {
                   : "text-slate-500 hover:bg-slate-50 hover:text-slate-900"
               }`}
             >
-              {item.label}
+              <span>{item.label}</span>
+              {item.href === "/messages" && unreadCount > 0 && (
+                <span className="ml-1 inline-grid min-w-5 place-items-center rounded-full bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white" aria-label={`${unreadCount} unread messages`}>
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
             </Link>
           ))}
         </nav>
@@ -96,11 +146,16 @@ export default function AppNavigation() {
               <Link
                 key={item.label}
                 href={item.href}
-              className={`flex min-h-11 w-11 flex-none flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold sm:text-[10px] ${
+              className={`relative flex min-h-11 w-11 flex-none flex-col items-center justify-center gap-0.5 rounded-xl px-0 py-1 text-[9px] font-semibold sm:text-[10px] ${
                   isActive ? "text-emerald-700" : "text-slate-400"
                 }`}
               >
                 <span className="text-xl leading-5" aria-hidden="true">{item.icon}</span>
+                {item.href === "/messages" && unreadCount > 0 && (
+                  <span className="absolute right-0 top-0 grid min-w-4 place-items-center rounded-full bg-emerald-600 px-1 text-[9px] font-bold leading-4 text-white" aria-label={`${unreadCount} unread messages`}>
+                    {unreadCount > 99 ? "99+" : unreadCount}
+                  </span>
+                )}
                 {item.label}
               </Link>
             );
