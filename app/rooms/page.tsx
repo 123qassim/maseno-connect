@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/src/lib/supabase";
+import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import { useSellerRatings } from "@/src/lib/useSellerRatings";
 
 const roomTypes = ["bedsitter", "single room", "shared", "hostel"] as const;
 const amenities = [
@@ -21,6 +23,7 @@ type RoomDetails = {
 
 type RoomListing = {
   id: string;
+  owner_id: string | null;
   title: string;
   description: string | null;
   price: number | null;
@@ -60,7 +63,7 @@ export default function RoomsPage() {
     async function loadRooms() {
       const { data, error: queryError } = await supabase
         .from("listings")
-        .select("id, title, description, price, images, location, details")
+        .select("id, owner_id, title, description, price, images, location, details")
         .eq("type", "room")
         .eq("status", "active")
         .order("created_at", { ascending: false });
@@ -72,6 +75,10 @@ export default function RoomsPage() {
 
     void loadRooms();
   }, []);
+
+  const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
+    listings.map((listing) => listing.owner_id),
+  );
 
   const filteredListings = useMemo(() => {
     const minimum = minPrice ? Number(minPrice) : null;
@@ -168,6 +175,9 @@ export default function RoomsPage() {
                       </span>
                     </div>
                     <p className="mt-2 truncate text-sm text-slate-500">{listing.location ?? "Maseno campus"}</p>
+                    <div className="mt-3">
+                      <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
                     {details.amenities.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {details.amenities.slice(0, 3).map((amenity) => (

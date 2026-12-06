@@ -6,6 +6,8 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
+import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import { useSellerRatings } from "@/src/lib/useSellerRatings";
 
 type Listing = {
   id: string;
@@ -40,6 +42,10 @@ type PlaceDetails = {
   contactNote: string | null;
 };
 
+function isRateableListing(type: string): boolean {
+  return type === "item" || type === "room" || type === "service" || type === "place";
+}
+
 export default function ListingPage() {
   return <Suspense fallback={<main className="grid min-h-screen place-items-center bg-[#f8faf9] text-sm text-slate-500">Loading listing...</main>}><ListingContent /></Suspense>;
 }
@@ -67,6 +73,11 @@ function ListingContent() {
   const [safetyMessage, setSafetyMessage] = useState<string | null>(null);
   const [startingChat, setStartingChat] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
+  const [ratingStatus, setRatingStatus] = useState<"checking" | "no-chat" | "can-rate" | "rated" | "error">("checking");
+  const [myRating, setMyRating] = useState<number | null>(null);
+  const [selectedRating, setSelectedRating] = useState(0);
+  const [ratingBusy, setRatingBusy] = useState(false);
+  const [ratingMessage, setRatingMessage] = useState<string | null>(null);
   const matches = useMemo(() => {
     const rawMatches = searchParams.get("matches");
     if (!rawMatches) return [];
@@ -80,6 +91,12 @@ function ListingContent() {
   const roomDetails = useMemo(() => readRoomDetails(listing?.details), [listing?.details]);
   const serviceDetails = useMemo(() => readServiceDetails(listing?.details, listing?.category), [listing?.category, listing?.details]);
   const placeDetails = useMemo(() => readPlaceDetails(listing?.details), [listing?.details]);
+
+  const rateableListing = listing !== null && isRateableListing(listing.type);
+  const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError, refresh: refreshSellerRatings } = useSellerRatings(
+    rateableListing && listing ? [listing.owner_id] : [],
+  );
+  const sellerRating = listing ? sellerRatings[listing.owner_id] : undefined;
 
   useEffect(() => {
     async function loadListing() {
@@ -99,6 +116,51 @@ function ListingContent() {
   }, [id]);
 
   const owner = Boolean(user && listing && user.id === listing.owner_id);
+
+  useEffect(() => {
+    if (!user || !listing || owner || !isRateableListing(listing.type)) return;
+    const listingId = listing.id;
+    const userId = user.id;
+    let active = true;
+
+    async function loadRatingEligibility() {
+      const [conversationResult, ratingResult] = await Promise.all([
+        supabase
+          .from("conversations")
+          .select("id")
+          .eq("listing_id", listingId)
+          .eq("buyer_id", userId)
+          .maybeSingle(),
+        supabase
+          .from("seller_ratings")
+          .select("rating")
+          .eq("listing_id", listingId)
+          .eq("reviewer_id", userId)
+          .maybeSingle(),
+      ]);
+
+      if (!active) return;
+      if (conversationResult.error || ratingResult.error) {
+        if (conversationResult.error) console.error("Could not check rating eligibility:", conversationResult.error);
+        if (ratingResult.error) console.error("Could not load your seller rating:", ratingResult.error);
+        setRatingStatus("error");
+        return;
+      }
+
+      if (ratingResult.data) {
+        setMyRating(ratingResult.data.rating);
+        setRatingStatus("rated");
+      } else {
+        setMyRating(null);
+        setRatingStatus(conversationResult.data ? "can-rate" : "no-chat");
+      }
+    }
+
+    void loadRatingEligibility();
+    return () => {
+      active = false;
+    };
+  }, [listing, owner, user]);
 
   useEffect(() => {
     if (!user || !listing || owner) return;
@@ -169,6 +231,33 @@ function ListingContent() {
     }
 
     router.push(`/messages/${conversationId}`);
+  }
+
+  async function submitSellerRating(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!user || !listing || !rateableListing || ratingStatus !== "can-rate" || selectedRating < 1) return;
+
+    setRatingBusy(true);
+    setRatingMessage(null);
+    const { error: ratingError } = await supabase.from("seller_ratings").insert({
+      listing_id: listing.id,
+      reviewer_id: user.id,
+      seller_id: listing.owner_id,
+      rating: selectedRating,
+    });
+
+    if (ratingError) {
+      console.error("Could not submit seller rating:", ratingError);
+      setRatingMessage(ratingError.code === "23505"
+        ? "You’ve already rated this seller for this listing."
+        : "Your rating couldn't be submitted. Please try again.");
+    } else {
+      setMyRating(selectedRating);
+      setRatingStatus("rated");
+      setRatingMessage("Thanks for rating this seller.");
+      refreshSellerRatings();
+    }
+    setRatingBusy(false);
   }
 
   async function deleteListing() {
@@ -256,6 +345,53 @@ function ListingContent() {
             {editing ? <input type="number" value={price} onChange={(event) => setPrice(event.target.value)} placeholder="Price" className={inputClass} /> : listing.type === "service" ? <p className="mt-3 text-xl font-bold text-emerald-700">{formatServicePrice(listing.price, serviceDetails.priceMode)}</p> : listing.type === "place" ? <p className="mt-3 text-xl font-bold text-emerald-700">{formatPlacePrice(listing.price)}</p> : listing.price !== null && <p className="mt-3 text-xl font-bold text-emerald-700">KSh {new Intl.NumberFormat("en-KE").format(listing.price)}</p>}
             {editing ? <textarea value={description} onChange={(event) => setDescription(event.target.value)} rows={4} className={`${inputClass} mt-4 resize-none`} /> : listing.description && <p className="mt-5 whitespace-pre-wrap text-sm leading-7 text-slate-600">{listing.description}</p>}
             {editing ? <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Location" className={inputClass} /> : <p className="mt-6 text-sm text-slate-500">{listing.location ?? "Maseno campus"}</p>}
+
+            {rateableListing && (
+              <section className="mt-6 rounded-2xl border border-amber-100 bg-amber-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-bold">Seller rating</h2>
+                    <p className="mt-1 text-xs text-slate-600">Aggregate from eligible listings by this seller.</p>
+                  </div>
+                  <SellerRatingBadge summary={sellerRating} loading={ratingsLoading} error={ratingsError} />
+                </div>
+
+                {!owner && !ownerBlocked && (
+                  <div className="mt-4 border-t border-amber-100 pt-4">
+                    {!user && <p className="text-sm text-slate-600"><Link href={`/signin?next=${encodeURIComponent(`/listing/${listing.id}`)}`} className="font-semibold text-emerald-700 underline">Sign in</Link> and chat with the seller before rating.</p>}
+                    {user && ratingStatus === "checking" && <p className="text-sm text-slate-500">Checking rating eligibility...</p>}
+                    {user && ratingStatus === "no-chat" && <p className="text-sm text-slate-600">Start an in-app chat with this seller before leaving a rating.</p>}
+                    {user && ratingStatus === "can-rate" && (
+                      <form onSubmit={submitSellerRating}>
+                        <fieldset>
+                          <legend className="text-sm font-semibold text-slate-700">How was your experience?</legend>
+                          <div className="mt-2 flex gap-1">
+                            {[1, 2, 3, 4, 5].map((score) => (
+                              <button
+                                key={score}
+                                type="button"
+                                aria-label={`${score} out of 5 stars`}
+                                aria-pressed={selectedRating === score}
+                                onClick={() => setSelectedRating(score)}
+                                className={`rounded-lg px-2 py-1 text-2xl leading-none ${selectedRating >= score ? "text-amber-500" : "text-slate-300"}`}
+                              >
+                                ★
+                              </button>
+                            ))}
+                          </div>
+                        </fieldset>
+                        <button type="submit" disabled={ratingBusy || selectedRating === 0} className="mt-3 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+                          {ratingBusy ? "Submitting..." : "Submit rating"}
+                        </button>
+                      </form>
+                    )}
+                    {user && ratingStatus === "rated" && <p className="text-sm font-medium text-slate-700">You rated this seller {myRating} out of 5 stars.</p>}
+                    {user && ratingStatus === "error" && <p role="alert" className="text-sm text-red-700">We could not check your rating eligibility. Please refresh the page.</p>}
+                    {ratingMessage && <p role="status" className="mt-3 text-sm text-slate-700">{ratingMessage}</p>}
+                  </div>
+                )}
+              </section>
+            )}
 
             {listing.type === "service" && (
               <section className="mt-6 rounded-2xl bg-emerald-50/70 p-4">

@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/src/lib/supabase";
+import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import { useSellerRatings } from "@/src/lib/useSellerRatings";
 
 const serviceCategories = [
   { value: "tutoring", label: "Tutoring" },
@@ -21,6 +23,7 @@ type ServiceDetails = {
 
 type ServiceListing = {
   id: string;
+  owner_id: string | null;
   category: string | null;
   title: string;
   description: string | null;
@@ -76,7 +79,7 @@ export default function ServicesPage() {
     async function loadServices() {
       const { data, error: queryError } = await supabase
         .from("listings")
-        .select("id, category, title, description, price, images, location, details")
+        .select("id, owner_id, category, title, description, price, images, location, details")
         .eq("type", "service")
         .eq("status", "active")
         .order("created_at", { ascending: false });
@@ -88,6 +91,10 @@ export default function ServicesPage() {
 
     void loadServices();
   }, []);
+
+  const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
+    listings.map((listing) => listing.owner_id),
+  );
 
   const filteredListings = useMemo(() => listings.filter((listing) => {
     if (category === "all") return true;
@@ -144,6 +151,9 @@ export default function ServicesPage() {
                     </div>
                     {listing.description && <p className="mt-2 line-clamp-2 text-sm leading-5 text-slate-500">{listing.description}</p>}
                     <p className="mt-4 truncate text-sm text-slate-500">{listing.location ?? "Maseno campus"}</p>
+                    <div className="mt-3">
+                      <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
                   </div>
                 </Link>
               );

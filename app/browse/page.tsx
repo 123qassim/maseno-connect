@@ -6,12 +6,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/src/lib/useAuth";
 import { supabase } from "@/src/lib/supabase";
+import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import { useSellerRatings } from "@/src/lib/useSellerRatings";
 
 const types = ["all", "item", "room", "service", "place", "lost", "found"] as const;
 type ListingType = (typeof types)[number];
 
 type Listing = {
   id: string;
+  owner_id: string | null;
   type: Exclude<ListingType, "all">;
   category: string | null;
   title: string;
@@ -43,7 +46,7 @@ export default function BrowsePage() {
     async function loadListings() {
       const { data, error: queryError } = await supabase
         .from("listings")
-        .select("id, type, category, title, description, price, images, location")
+        .select("id, owner_id, type, category, title, description, price, images, location")
         .eq("status", "active")
         .order("created_at", { ascending: false });
 
@@ -53,6 +56,10 @@ export default function BrowsePage() {
     }
     void loadListings();
   }, []);
+
+  const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
+    listings.map((listing) => listing.owner_id),
+  );
 
   const filteredListings = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -156,6 +163,11 @@ export default function BrowsePage() {
                     {listing.price !== null && <span className="shrink-0 text-sm font-bold text-emerald-700">KSh {new Intl.NumberFormat("en-KE").format(listing.price)}</span>}
                   </div>
                   <p className="mt-3 text-sm text-slate-500">{listing.location ?? "Maseno campus"}</p>
+                  {listing.type !== "lost" && listing.type !== "found" && (
+                    <div className="mt-3">
+                      <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
+                  )}
                 </div>
               </Link>
             ))}

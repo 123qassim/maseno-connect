@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/src/lib/supabase";
+import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import { useSellerRatings } from "@/src/lib/useSellerRatings";
 
 const placeTypes = [
   { value: "hotel", label: "Hotel" },
@@ -28,6 +30,7 @@ type PlaceDetails = {
 
 type PlaceListing = {
   id: string;
+  owner_id: string | null;
   title: string;
   description: string | null;
   price: number | null;
@@ -76,7 +79,7 @@ export default function PlacesPage() {
     async function loadPlaces() {
       const { data, error: queryError } = await supabase
         .from("listings")
-        .select("id, title, description, price, images, location, details")
+        .select("id, owner_id, title, description, price, images, location, details")
         .eq("type", "place")
         .eq("status", "active")
         .order("created_at", { ascending: false });
@@ -88,6 +91,10 @@ export default function PlacesPage() {
 
     void loadPlaces();
   }, []);
+
+  const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
+    listings.map((listing) => listing.owner_id),
+  );
 
   const filteredListings = useMemo(() => {
     const minimum = minPrice ? Number(minPrice) : null;
@@ -161,6 +168,9 @@ export default function PlacesPage() {
                       </span>
                     </div>
                     <p className="mt-2 truncate text-sm text-slate-500">{listing.location ?? "Maseno"}</p>
+                    <div className="mt-3">
+                      <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
                     {details.amenities.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-1.5">
                         {details.amenities.slice(0, 3).map((amenity) => (

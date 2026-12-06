@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { supabase } from "@/src/lib/supabase";
+import SellerRatingBadge from "@/src/components/SellerRatingBadge";
+import { useSellerRatings } from "@/src/lib/useSellerRatings";
 
 type ListingType = "item" | "room" | "service" | "place" | "lost" | "found";
 type FilterType = "all" | ListingType;
 
 type Listing = {
   id: string;
+  owner_id: string | null;
   type: ListingType;
   category: string | null;
   title: string;
@@ -57,7 +60,7 @@ export default function Home() {
       const { data, error: queryError } = await supabase
         .from("listings")
         .select(
-          "id, type, category, title, description, price, images, location, created_at, profiles(full_name)",
+          "id, owner_id, type, category, title, description, price, images, location, created_at, profiles(full_name)",
         )
         .eq("status", "active")
         .order("created_at", { ascending: false })
@@ -73,6 +76,10 @@ export default function Home() {
 
     void loadListings();
   }, []);
+
+  const { ratings: sellerRatings, loading: ratingsLoading, error: ratingsError } = useSellerRatings(
+    listings.map((listing) => listing.owner_id),
+  );
 
   const visibleListings = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -227,6 +234,11 @@ export default function Home() {
                     <span className="truncate">{listing.location ?? "Maseno campus"}</span>
                     <span className="shrink-0">{timeAgo(listing.created_at)}</span>
                   </div>
+                  {listing.type !== "lost" && listing.type !== "found" && (
+                    <div className="mt-3">
+                      <SellerRatingBadge summary={listing.owner_id ? sellerRatings[listing.owner_id] : undefined} loading={ratingsLoading} error={ratingsError} />
+                    </div>
+                  )}
                 </div>
               </Link>
             ))}
