@@ -100,9 +100,15 @@ function ListingContent() {
 
   useEffect(() => {
     async function loadListing() {
-      const { data, error: queryError } = await supabase.from("listings").select("id, owner_id, type, category, title, description, price, images, location, status, details, profiles(phone, full_name)").eq("id", id).single();
-      if (queryError) setError("Listing not found.");
-      else {
+      const { data, error: queryError } = await supabase
+        .from("listings")
+        .select("id, owner_id, type, category, title, description, price, images, location, status, details, profiles!listings_owner_id_fkey(phone, full_name)")
+        .eq("id", id)
+        .single();
+      if (queryError) {
+        console.error("Could not load listing:", queryError);
+        setError(queryError.code === "PGRST116" ? "Listing not found." : "We couldn't load this listing. Please try again.");
+      } else {
         const nextListing = data as Listing;
         setListing(nextListing);
         setTitle(nextListing.title);
@@ -189,7 +195,12 @@ function ListingContent() {
   async function updateListing(changes: Record<string, string | number | null>) {
     if (!listing) return;
     setSaving(true);
-    const { data, error: updateError } = await supabase.from("listings").update(changes).eq("id", listing.id).select("id, owner_id, type, category, title, description, price, images, location, status, details, profiles(phone, full_name)").single();
+    const { data, error: updateError } = await supabase
+      .from("listings")
+      .update(changes)
+      .eq("id", listing.id)
+      .select("id, owner_id, type, category, title, description, price, images, location, status, details, profiles!listings_owner_id_fkey(phone, full_name)")
+      .single();
     if (updateError) setError(updateError.message);
     else {
       const updated = data as Listing;
