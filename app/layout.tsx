@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/src/lib/useAuth";
@@ -28,9 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <AuthProvider>
-          <Suspense fallback={<div className="h-[61px] border-b border-slate-200/80 bg-white" />}>
-            <AppNavigation />
-          </Suspense>
+          <AppNavigation />
           {children}
         </AuthProvider>
       </body>
