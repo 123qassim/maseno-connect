@@ -12,9 +12,27 @@ type InboxUnreadCount = {
   unread_count: number;
 };
 
-const subscribe = () => () => {};
-const getClientSnapshot = () => true;
-const getServerSnapshot = () => false;
+let hydrationComplete = false;
+const hydrationListeners = new Set<() => void>();
+
+function subscribeToHydration(listener: () => void) {
+  hydrationListeners.add(listener);
+  if (!hydrationComplete) {
+    hydrationComplete = true;
+    queueMicrotask(() => hydrationListeners.forEach((notify) => notify()));
+  }
+  return () => {
+    hydrationListeners.delete(listener);
+  };
+}
+
+function getHydrationSnapshot() {
+  return hydrationComplete;
+}
+
+function getServerHydrationSnapshot() {
+  return false;
+}
 
 const navigation = [
   { label: "Home", href: "/", icon: "⌂" },
@@ -33,7 +51,7 @@ export default function AppNavigation() {
   const pathname = usePathname();
   const { user, loading } = useAuth();
   const publicProfiles = usePublicProfiles(user ? [user.id] : []);
-  const mounted = useSyncExternalStore(subscribe, getClientSnapshot, getServerSnapshot);
+  const mounted = useSyncExternalStore(subscribeToHydration, getHydrationSnapshot, getServerHydrationSnapshot);
   const [unreadState, setUnreadState] = useState<{ userId: string; count: number } | null>(null);
   const currentProfile = user ? publicProfiles[user.id] : undefined;
   const fullName = currentProfile?.full_name ?? (user?.user_metadata?.full_name as string | undefined);
